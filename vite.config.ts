@@ -109,6 +109,8 @@ export default defineConfig(({ command, mode }) => {
     // `apply: 'serve'` keeps it strictly on the dev server, so neither
     // `vite build` nor `build:single` output is touched.
     devtools: { apply: 'serve' },
+    css: { transformer: 'lightningcss' },
+    optimizeDeps: { include: ['better-auth/react'] },
     plugins: [
       // The dev server and the `--mode void` build run routes/ on Cloudflare's
       // runtime. Every other build (plain chunked, single-file koma.html) is a
@@ -134,6 +136,11 @@ export default defineConfig(({ command, mode }) => {
       single && viteSingleFile(),
     ],
     server: { host: true, watch: { ignored: ['**/build/**', '**/.mygo/**'] } },
+    ...(!single && {
+      environments: {
+        client: { build: { chunkImportMap: true } },
+      },
+    }),
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -141,6 +148,15 @@ export default defineConfig(({ command, mode }) => {
     },
     build: single
       ? { target: 'es2022', assetsInlineLimit: 100_000_000, cssCodeSplit: false }
-      : { target: 'es2022' },
+      : {
+          target: 'es2022',
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                groups: [{ name: 'react', test: /node_modules\/(react|react-dom|scheduler)\// }],
+              },
+            },
+          },
+        },
   }
 })

@@ -65,7 +65,8 @@ from the app typecheck and lint; ci executes them.
   or chain it with `;`.
 - `--isolate` is required. Without it `store.test.ts` and `stickerRecipe.test.ts`
   leak a seeded photo into the next file's boot snapshot, and the result depends
-  on file order.
+  on file order. `--parallel=4` in the test scripts implies isolation and keeps
+  the explicit token, so per-file state still cannot leak.
 - `bun run test:shuffle` catches tests that lean on another file's leftovers.
 - Deploy: every push to main auto-deploys through
   `.github/workflows/void-deploy.yml` (builds the void shape, then
@@ -79,6 +80,22 @@ from the app typecheck and lint; ci executes them.
 - Storybook deploys on main through `.github/workflows/storybook-deploy.yml`,
   which builds the workshop and deploys `wrangler.storybook.jsonc` to
   `koma-storybook` with `CLOUDFLARE_API_TOKEN`, never `koma`.
+
+## Required checks before finishing
+
+Run these from the repo root. All must exit 0 before a lane is review-ready.
+`bun run ci` runs lint, test, i18n and build in parallel, then the two probes.
+
+- `bun run lint` (ESLint, content-cached; about 3 s warm, 26 s cold)
+- `bun run test` (`bun test --check --isolate --parallel=4 src routes`; about 4 s)
+- `bun run i18n` (x18n parity, dead keys, placeholders)
+- `bun run check-types` (`void prepare && bun check && bun check -p tsconfig.void.json`)
+- `bun run build` (check-types plus vite build)
+- `bun run check-gates` and `bun run check-parity` (the ci-only strictness probe
+  and parity harnesses)
+
+Retry one known-failing file with `bun test --isolate <file>`. Never narrow
+test selection after a new edit. Run the full `src routes` set before finishing.
 
 ## UI
 
